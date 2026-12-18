@@ -22,7 +22,7 @@ const EXPORT_DIR = process.env.EXPORT_DIR ?? ROOT;
 const EXPORT_PAD = '/wrapped.club.json';
 const MAX_EXPORT = 5 * 1024 * 1024;
 const TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
-   '.png': 'image/png', '.svg': 'image/svg+xml'};
+   '.png': 'image/png', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg'};
 
 // Testmodus: de Wrapped stuurt de net gemaakte club-export hierheen. Alleen met BEKIJK_ALS=1, alleen vanaf deze
 // pagina zelf (Origin), alleen geldige JSON met vliegdagen en een ranglijst
@@ -70,7 +70,18 @@ createServer(async (req, res) => {
    try {
       const bestand = join(ROOT, pad.endsWith('/') ? pad + 'index.html' : pad);
       const data = await readFile(bestand);
-      res.writeHead(200, {'Content-Type': TYPES[extname(bestand)] ?? 'application/octet-stream', 'Cache-Control': 'no-store'});
+      const type = TYPES[extname(bestand)] ?? 'application/octet-stream';
+      // audio: Safari speelt alleen af als de server stukjes (Range) kan leveren
+      const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+      if (range && (range[1] || range[2])) {
+         const start = range[1] ? Number(range[1]) : Math.max(0, data.length - Number(range[2]));
+         const eind = range[1] && range[2] ? Math.min(Number(range[2]), data.length - 1) : data.length - 1;
+         if (start >= data.length || start > eind) return res.writeHead(416, {'Content-Range': `bytes */${data.length}`}).end();
+         res.writeHead(206, {'Content-Type': type, 'Content-Range': `bytes ${start}-${eind}/${data.length}`,
+            'Content-Length': eind - start + 1, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store'});
+         return res.end(data.subarray(start, eind + 1));
+      }
+      res.writeHead(200, {'Content-Type': type, 'Content-Length': data.length, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store'});
       res.end(data);
    } catch {
       res.writeHead(404).end('Niet gevonden');

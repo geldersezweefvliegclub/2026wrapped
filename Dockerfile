@@ -4,7 +4,7 @@
 FROM node:24-alpine
 
 WORKDIR /app
-COPY index.html serve.mjs wrapped.config.json ./
+COPY index.html serve.mjs wrapped.config.json airport-the-motors.mp3 ./
 COPY css ./css
 COPY js ./js
 

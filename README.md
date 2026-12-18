@@ -25,8 +25,8 @@ Het lid logt in met zijn GeZC Google-account en ziet daarna, kaart voor kaart en
 Een kaart verschijnt alleen als er iets leuks te melden is. Mag een lid een endpoint niet aanroepen
 (`ref_permissie`), dan wordt die kaart overgeslagen. De rest werkt gewoon.
 
-**Muziek:** "Thermiek", een eigen deuntje dat de browser live genereert met de Web Audio API (`js/music.js`):
-C majeur, I–V–vi–IV, 116 BPM. Er zijn geen audiobestanden en dus geen auteursrechten. Het geluid start pas na de knop
+**Muziek:** "Airport" van The Motors (`airport-the-motors.mp3`, afgespeeld door `js/music.js`, herhaalt zich).
+Een ander nummer: vervang het bestand en pas `BESTAND` in `js/music.js` en de `COPY`-regel in de Dockerfile aan. Het geluid start pas na de knop
 "Start mijn Wrapped", zoals browsers dat vereisen.
 
 ## Hoe het werkt: inloggen zoals Pegasus
@@ -76,10 +76,32 @@ Stoppen met Docker: `docker compose down`.
 
 ## Online zetten
 
-Eerst de nieuwe Helios.js deployen (met `Login/Google?callback_url=`). In productie staat de Wrapped op hetzelfde domein als
-Mijn Zweefvliegclub, dus `EXTRA_ORIGINS` is daar niet nodig.
+Eerst de nieuwe Helios.js deployen (met `Login/Google?callback_url=`). Staat de Wrapped op hetzelfde domein als
+Mijn Zweefvliegclub (`/wrapped/`), dan is `EXTRA_ORIGINS` niet nodig; op een eigen subdomein wel.
 
-### Meeliften op de Pegasus-container (het eenvoudigst)
+### Eigen subdomein met de Docker image (zoals https://wrapped.gezc.org)
+
+De image staat op Docker Hub (`gezc/wrapped`, zie `.github/workflows/docker-publish.yml`). `HELIOS_API` is het adres
+van Helios **zoals de browser het ziet**, dus nooit een interne containernaam zoals `http://dev-helios:3000`:
+
+```yaml
+  wrapped:
+    image: gezc/wrapped:latest
+    restart: unless-stopped
+    environment:
+      HELIOS_API: "https://mijn-dev.gezc.org/helios/"
+```
+
+Omdat de Wrapped op een ander (sub)domein staat dan Helios, moet die Helios.js in zijn `.env` hebben:
+
+```
+EXTRA_ORIGINS=https://wrapped.gezc.org
+```
+
+Zonder die regel weigert Helios het terug-adres na Google en blokkeert de browser de api-aanroepen (CORS). De inlog-cookie
+werkt wel, want beide adressen vallen onder `gezc.org`.
+
+### Meeliften op de Pegasus-container
 
 Kopieer deze map naar de server, bijvoorbeeld naar `${BASE_DIR}/wrapped`, en voeg bij `dev-pegasus` (en later
 bij de productie-Pegasus) één volume toe:
