@@ -1,0 +1,20 @@
+# GeZC Wrapped lokaal in Docker:  docker compose up -d --build   ->  http://localhost:8126/
+#
+# Inloggen gaat met Google via je lokale Helios.js (http://localhost:3000/), net als Pegasus op :4200.
+# Zet in de .env van Helios.js:  EXTRA_ORIGINS=http://localhost:8126   (en herstart Helios.js)
+# Een andere Helios: HELIOS_API=<url> docker compose up -d
+services:
+  wrapped:
+    build: .
+    image: gezc/wrapped:latest
+    container_name: gezc-wrapped
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8126:8126"           # alleen bereikbaar vanaf je eigen Mac
+    environment:
+      # de browser praat zelf met Helios, dus dit is het adres zoals je Mac het ziet
+      HELIOS_API: "${HELIOS_API:-http://localhost:3000/}"
+      BEKIJK_ALS: "${BEKIJK_ALS:-1}"     # lokaal testen: Wrapped van andere leden bekijken
+      EXPORT_DIR: /app/export            # club-export uit de testmodus, op je Mac in ./export
+    volumes:
+      - ./export:/app/export
