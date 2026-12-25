@@ -151,10 +151,10 @@ Maken kan op twee manieren:
 
 1. In de testmodus (lokaal, `BEKIJK_ALS=1`): log in als beheerder en klik **📊 Club-export maken**. De export geldt
    meteen voor deze browsersessie; met **⬇ wrapped.club.json** download je hem.
-2. Met een systeem account:
+2. Met een systeem account en zijn privésleutel (`docker exec <helios container> sleutel maak <inlognaam> > helios-sleutel.pem`):
 
 ```bash
-HELIOS_API=https://mijn.gezc.org/helios/ HELIOS_USER=<inlognaam> HELIOS_PASSWORD=<wachtwoord> node export-club.mjs
+HELIOS_API=https://mijn.gezc.org/helios/ HELIOS_USER=<inlognaam> HELIOS_SLEUTEL_PATH=helios-sleutel.pem node export-club.mjs
 ```
 
 Zet het bestand online naast `index.html`. Zonder dit bestand vervallen alleen de top-25-kaart en de zinnen over de club.

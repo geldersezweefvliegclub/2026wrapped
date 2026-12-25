@@ -5,28 +5,43 @@
 //    op "Club-export maken";
 //  - of hier, met een systeem account (clubleden loggen in met Google, dat kan niet vanuit een script):
 //
-//   HELIOS_API=https://mijn.gezc.org/helios/ HELIOS_USER=<inlognaam> HELIOS_PASSWORD=<wachtwoord> node export-club.mjs
+//   HELIOS_API=https://mijn.gezc.org/helios/ HELIOS_USER=<inlognaam> HELIOS_SLEUTEL_PATH=helios-sleutel.pem node export-club.mjs
 //
+// Een systeem account logt in met een privésleutel, geen wachtwoord. Maken: docker exec <helios container> sleutel maak
+// <inlognaam> > helios-sleutel.pem
 // Het account heeft volledige toegang tot Startlijst.GetObjects en Leden.GetObjects nodig.
-import {writeFile} from 'node:fs/promises';
+import {createHash, createPrivateKey, createPublicKey, randomUUID, sign} from 'node:crypto';
+import {readFile, writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {maakClubExport} from './js/clubexport.js';
 
 const JAAR = Number(process.env.JAAR ?? 2026);
 const API = (process.env.HELIOS_API ?? 'http://localhost:3000/').replace(/\/?$/, '/');
-const {HELIOS_USER, HELIOS_PASSWORD} = process.env;
+const {HELIOS_USER, HELIOS_SLEUTEL_PATH} = process.env;
 const UIT = process.env.UIT ?? fileURLToPath(new URL('wrapped.club.json', import.meta.url));
 
-if (!HELIOS_USER || !HELIOS_PASSWORD) {
-   console.error('Zet HELIOS_USER en HELIOS_PASSWORD (systeem account), zie de uitleg bovenin dit bestand.');
+if (!HELIOS_USER || !HELIOS_SLEUTEL_PATH) {
+   console.error('Zet HELIOS_USER en HELIOS_SLEUTEL_PATH (systeem account), zie de uitleg bovenin dit bestand.');
    process.exit(1);
 }
 
 const fout = async (res) => `Helios gaf ${res.status} ${res.headers.get('x-error-message') ?? ''}`.trim();
 
-// inloggen zoals Pegasus lokaal doet: Basic authentication op Login/Login geeft een access token
-const login = await fetch(new URL('Login/Login', API), {
-   headers: {Authorization: 'Basic ' + Buffer.from(`${HELIOS_USER}:${HELIOS_PASSWORD}`).toString('base64')},
+// Verklaring (JWT, EdDSA) van één minuut, ondertekend met de privésleutel; zie systeem-sleutel.ts in Helios.js
+function maakVerklaring(sleutel) {
+   const kid = createHash('sha256').update(createPublicKey(sleutel).export({type: 'spki', format: 'der'})).digest('hex');
+   const nu = Math.floor(Date.now() / 1000);
+   const deel = (inhoud) => Buffer.from(JSON.stringify(inhoud)).toString('base64url');
+   const data = `${deel({alg: 'EdDSA', typ: 'JWT', kid})}.` +
+      deel({iss: HELIOS_USER, sub: HELIOS_USER, aud: 'helios', iat: nu, exp: nu + 60, jti: randomUUID()});
+   return `${data}.${sign(null, Buffer.from(data), sleutel).toString('base64url')}`;
+}
+
+// inloggen als systeem account: Login/Systeem ruilt de verklaring in voor een access token
+const login = await fetch(new URL('Login/Systeem', API), {
+   method: 'POST',
+   headers: {'Content-Type': 'application/json'},
+   body: JSON.stringify({Verklaring: maakVerklaring(createPrivateKey(await readFile(HELIOS_SLEUTEL_PATH)))}),
 });
 if (!login.ok) {
    console.error(await fout(login));
